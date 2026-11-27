@@ -30,6 +30,7 @@ def env(tmp_path, monkeypatch):
     importlib.reload(main)
     from app import llm, ingest
     calls = []
+    override = {}
 
     def fake_call_json(task, system, user, schema, **kw):
         calls.append({"task": task, "user": user})
@@ -54,8 +55,13 @@ def env(tmp_path, monkeypatch):
                                {"ref": "ע\"א 1234/99 פלוני נ' אלמוני", "kind": "ruling", "chunk_id": 0}],
                 "model_answer": "SECRET_MODEL_ANSWER_XYZ", "lecturer_conflicts": "",
             }
+        if task == "grade" and "grade" in override:
+            return override["grade"]
         if task == "grade":
-            return {"issues": [
+            return {"bank_questions": [
+                {"issue": "כריתת חוזה", "question": "מה הסף לגמירות דעת כשאין חתימה?", "short_answer": ""},
+                {"issue": "הטעיה באי-גילוי", "question": "במה שונה הטעיה בשתיקה מטעות לפי ס' 14?", "short_answer": ""}],
+                "issues": [
                 {"name": "כריתת חוזה", "identified": False, "anchor_pct": 0, "rule_pct": 0, "application_pct": 0,
                  "counter_pct": 0, "conclusion_pct": 0, "comment": "דילגת על הסף"},
                 {"name": "הטעיה באי-גילוי", "identified": True, "anchor_pct": 100, "rule_pct": 50, "application_pct": 40,
@@ -71,7 +77,7 @@ def env(tmp_path, monkeypatch):
 
     monkeypatch.setattr(llm, "call_json", fake_call_json)
     from fastapi.testclient import TestClient
-    return {"client": TestClient(main.app), "src": src, "calls": calls, "ingest": ingest}
+    return {"client": TestClient(main.app), "src": src, "calls": calls, "ingest": ingest, "override": override}
 
 
 def wait(client, job_id):

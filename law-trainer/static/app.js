@@ -73,7 +73,9 @@ const routes = {
         <a class="tile" href="#/practice">📝 תרגול נושא<small>אירועון 2–3 סוגיות, טיימר ובדיקה</small></a>
         <a class="tile" href="#/check">🔍 בדיקת תשובה<small>הדבקת שאלה + תשובה</small></a>
         <a class="tile" href="#/courses">📚 קורסים<small>קליטת חומר וסיווג</small></a>
-        <a class="tile" href="#/mistakes">❌ יומן טעויות<small>איפה מפסידים נקודות</small></a>
+        <a class="tile" href="#/mistakes">❌ יומן טעויות<small>חולשות קבועות + מבחן מהטעויות</small></a>
+        <a class="tile" href="#/dashboard">📈 התקדמות<small>ציונים, נקודות שאבדו, 🔴🟡🟢</small></a>
+        <a class="tile" href="#/history">🗂️ היסטוריה<small>כל המבחנים</small></a>
       </div>
       <h2>ציונים אחרונים</h2>
       <div class="card list">${last.length ? last.map(a => `<a href="#/attempt/${a.id}"><span>${esc(a.title || "מבחן")}</span>
@@ -217,18 +219,112 @@ const routes = {
       <b class="${a.score != null ? scoreCls(a.score) : "muted"}">${a.score ?? (a.status === "writing" ? "בכתיבה" : "…")}</b></a>`).join("") || "<p class='muted'>ריק</p>"}</div>`);
   },
 
-  async "mistakes"() {
-    const ms = await api("/api/mistakes");
-    const by = {}; ms.forEach(m => { by[m.error_type] = (by[m.error_type] || 0) + (m.component_max - m.component_score); });
-    const counts = {}; ms.forEach(m => { const k = m.issue + "|" + m.error_type; counts[k] = (counts[k] || 0) + 1; });
+  async "mistakes"(_, q) {
+    const cid = q.get("course") ?? "";
+    const [ms, weak, missed] = await Promise.all([api("/api/mistakes?course_id=" + cid), api("/api/weaknesses?course_id=" + cid),
+      cid !== "" ? api("/api/mistakes/missed?course_id=" + cid) : Promise.resolve([])]);
     view(`<h1>יומן טעויות</h1>
-      <div class="card"><h3>איפה הלכו הנקודות</h3>${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, v]) =>
-        `<div>${LABELS[k] || k}: <b>${v.toFixed(1)}</b> נק'</div>`).join("") || "<p class='muted'>אין עדיין.</p>"}</div>
-      <div class="card tbl-wrap"><table><tr><th>תאריך</th><th>סוגיה</th><th>סוג</th><th>ציון</th></tr>
-      ${ms.map(m => `<tr><td class="small">${esc(m.date)}</td><td>${esc(m.issue)}${counts[m.issue + "|" + m.error_type] >= 2 ? ` <span class="tag unv">חולשה קבועה</span>` : ""}</td>
-        <td>${LABELS[m.error_type] || m.error_type}</td><td>${m.component_score}/${m.component_max}</td></tr>`).join("")}</table></div>`);
+      <div class="filters"><select id="cf">${await courseFilter(cid)}</select></div>
+      <h2>חולשות קבועות פתוחות</h2>
+      <div class="card">${weak.length ? weak.map(w => `<div>⚠️ <b>${esc(w.issue)}</b> <span class="muted small">· ${w.misses} מבחנים · ${w.types.map(esc).join(", ")}</span></div>`).join("")
+        + `<p class="small muted">חולשה קבועה נכנסת אוטומטית למבחן התרגול הבא בקורס.</p>` : `<p class="muted">אין. (סוגיה שפוספסה בשני מבחנים הופכת לחולשה קבועה.)</p>`}</div>
+      <h2>מבחן מיומן הטעויות</h2>
+      <div class="card">${cid === "" ? `<p class="muted">לבחור קורס למעלה.</p>` : missed.length ? `
+        <p class="small">ייבנה רק מהסוגיות: ${missed.slice(0, 4).map(m => esc(m.issue)).join(" · ")}</p>
+        <div class="row"><div><label>זמן (דק')</label><input id="tm" type="number" value="45"></div>
+          <div><label>מגבלת מילים</label><input id="wl" type="number" value="600"></div></div><p></p>
+        <button class="full" id="mx">צור מבחן מהטעויות</button><div id="m"></div>` : `<p class="muted">אין עדיין טעויות בקורס הזה.</p>`}</div>
+      <h2>כל הטעויות</h2>
+      <div class="card tbl-wrap"><table><tr><th>תאריך</th><th>סוגיה</th><th>סוג הטעות</th><th>ציון</th></tr>
+      ${ms.map(m => `<tr><td class="small"><a href="#/attempt/${m.attempt_id}">${esc(String(m.date).split("-").reverse().slice(0, 2).join("/"))}</a></td>
+        <td>${esc(m.issue)}${m.persistent ? ` <span class="tag weak">חולשה קבועה</span>` : ""}${m.note ? `<br><span class="muted small">${esc(m.note)}</span>` : ""}</td>
+        <td>${LABELS[m.error_type] || esc(m.error_type)}</td><td class="small">${m.component_score}/${m.component_max}</td></tr>`).join("")
+        || `<tr><td colspan="4" class="muted">ריק</td></tr>`}</table></div>`);
+    document.getElementById("cf").onchange = e => { location.hash = "#/mistakes?course=" + e.target.value; };
+    const mx = document.getElementById("mx");
+    if (mx) mx.onclick = async () => {
+      const m = document.getElementById("m"); mx.disabled = true; m.innerHTML = busy("כותב מבחן מהטעויות…");
+      try {
+        const r = await api("/api/exams/mistakes", { method: "POST", body: { course_id: cid === "0" ? null : Number(cid),
+          time_minutes: Number(document.getElementById("tm").value), word_limit: Number(document.getElementById("wl").value) } });
+        const res = await waitJob(r.job_id, s => { const b = document.getElementById("busy"); if (b) b.textContent = `כותב מבחן מהטעויות… ${s} שנ'`; });
+        location.hash = "#/attempt/" + res.attempt_id;
+      } catch (e) { m.innerHTML = errBox(e); mx.disabled = false; }
+    };
+  },
+
+  async "dashboard"(_, q) {
+    const cid = q.get("course") ?? "";
+    const d = await api("/api/dashboard?course_id=" + cid);
+    const st = d.stats, trend = st.avg5 != null && st.prev5 != null ? st.avg5 - st.prev5 : null;
+    const tot = d.status.red + d.status.yellow + d.status.green;
+    const maxLost = Math.max(1, ...d.lost.map(x => x.points));
+    view(`<h1>התקדמות</h1>
+      <div class="filters"><select id="cf">${await courseFilter(cid)}</select></div>
+      <div class="stats">
+        <div class="stat"><span>ציון אחרון</span><b>${st.last ?? "—"}</b></div>
+        <div class="stat"><span>ממוצע 5 אחרונים</span><b>${st.avg5 ?? "—"}</b></div>
+        <div class="stat"><span>מגמה (מול 5 קודמים)</span><b>${trend == null ? "—" : (trend >= 0 ? "▲ " : "▼ ") + Math.abs(trend).toFixed(1)}</b></div>
+      </div>
+      <div class="card"><h3>ציון לאורך זמן</h3>${d.series.length ? `<div class="chart" id="lc"></div>
+        <details><summary class="small">טבלה</summary><table>${d.series.map(x => `<tr><td>${esc(x.date)}</td><td>${esc(x.title)}</td><td>${x.score}</td></tr>`).join("")}</table></details>`
+        : `<p class="muted">עוד אין מבחנים בדוקים.</p>`}</div>
+      <div class="card"><h3>איפה הולכות הנקודות</h3>${d.lost.length ? `<div class="bars">${d.lost.map(x => `<span>${esc(x.label)}</span>
+        <div class="bar-row" title="${x.count} טעויות"><div class="bar" style="width:${(85 * x.points / maxLost).toFixed(1)}%"></div><span class="v">${x.points}</span></div>`).join("")}</div>
+        <p class="small muted">סך הנקודות שאבדו לפי סוג טעות, בכל המבחנים.</p>` : `<p class="muted">אין נתונים.</p>`}</div>
+      <div class="card"><h3>חולשות קבועות פתוחות</h3>${d.weaknesses.length ? d.weaknesses.map(w => `<div>⚠️ <b>${esc(w.issue)}</b> <span class="muted small">· ${w.misses} מבחנים · ${w.types.map(esc).join(", ")}</span></div>`).join("") : `<p class="muted">אין.</p>`}</div>
+      <div class="card"><h3>בנק שאלות</h3>
+        ${tot ? `<div class="stack">${[["red", "--st-crit"], ["yellow", "--st-warn"], ["green", "--st-good"]].filter(([k]) => d.status[k]).map(([k, c]) =>
+          `<div style="flex:${d.status[k]};background:var(${c})"></div>`).join("")}</div>` : ""}
+        <div class="small"><span class="dot" style="background:var(--st-crit)"></span>🔴 לא יודע ${d.status.red} ·
+          <span class="dot" style="background:var(--st-warn)"></span>🟡 חלקי ${d.status.yellow} ·
+          <span class="dot" style="background:var(--st-good)"></span>🟢 יודע ${d.status.green}</div>
+        <p class="small muted">כל טעות במבחן נכנסת לבנק כשאלה חדשה (🔴). הדריל ייבנה בשלב 3.</p></div>`);
+    document.getElementById("cf").onchange = e => { location.hash = "#/dashboard?course=" + e.target.value; };
+    if (d.series.length) lineChart(document.getElementById("lc"), d.series);
   },
 };
+
+async function courseFilter(sel) {
+  const cs = await api("/api/courses");
+  return `<option value="">כל הקורסים</option>` + cs.map(c => `<option value="${c.id}" ${String(c.id) === String(sel) ? "selected" : ""}>${esc(c.name)}</option>`).join("")
+    + `<option value="0" ${sel === "0" ? "selected" : ""}>בלי קורס</option>`;
+}
+
+function lineChart(el, pts) {
+  const W = el.clientWidth || 320, H = 190, L = 30, R = 34, T = 12, B = 24;
+  const x = i => pts.length === 1 ? (L + W - R) / 2 : L + i * (W - L - R) / (pts.length - 1);
+  const y = v => T + (100 - v) * (H - T - B) / 100;
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg"); svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("height", H);
+  svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "ציון לאורך זמן");
+  const add = (tag, at, txt) => { const e = document.createElementNS(ns, tag); for (const k in at) e.setAttribute(k, at[k]); if (txt != null) e.textContent = txt; svg.appendChild(e); return e; };
+  [0, 50, 100].forEach(v => { add("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: "var(--grid)", "stroke-width": 1 });
+    add("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end", "font-size": 11, fill: "var(--axis)" }, v); });
+  add("line", { x1: L, x2: W - R, y1: y(95), y2: y(95), stroke: "var(--axis)", "stroke-width": 1, "stroke-dasharray": "4 4" });
+  add("text", { x: L + 4, y: y(95) + 14, "font-size": 11, fill: "var(--muted)" }, "יעד 95");
+  add("polyline", { points: pts.map((p, i) => `${x(i)},${y(p.score)}`).join(" "), fill: "none", stroke: "var(--series-1)",
+    "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" });
+  add("text", { x: L, y: H - 6, "font-size": 11, fill: "var(--axis)" }, pts[0].date);
+  if (pts.length > 1) add("text", { x: W - R, y: H - 6, "text-anchor": "end", "font-size": 11, fill: "var(--axis)" }, pts[pts.length - 1].date);
+  const last = pts[pts.length - 1];
+  add("text", { x: x(pts.length - 1), y: last.score > 80 ? y(last.score) + 18 : y(last.score) - 10, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "var(--ink)" }, last.score);
+  const tip = document.createElement("div"); tip.className = "tip";
+  pts.forEach((p, i) => {
+    add("circle", { cx: x(i), cy: y(p.score), r: 4, fill: "var(--series-1)", stroke: "var(--card)", "stroke-width": 2 });
+    const hit = add("circle", { cx: x(i), cy: y(p.score), r: 13, fill: "transparent", tabindex: 0, style: "cursor:pointer" });
+    const show = () => { tip.innerHTML = ""; const b = document.createElement("b"); b.textContent = p.score;
+      const t = document.createElement("div"); t.className = "muted"; t.textContent = `${p.date} · ${p.title || ""}`;
+      tip.append(b, t); tip.style.display = "block";
+      const px = x(i) * el.clientWidth / W; tip.style.top = Math.max(0, y(p.score) - 58) + "px";
+      tip.style.left = Math.min(Math.max(0, px - tip.offsetWidth / 2), el.clientWidth - tip.offsetWidth) + "px"; };
+    hit.addEventListener("pointerenter", show); hit.addEventListener("focus", show);
+    hit.addEventListener("pointerleave", () => tip.style.display = "none"); hit.addEventListener("blur", () => tip.style.display = "none");
+    hit.addEventListener("click", () => { location.hash = "#/attempt/" + p.id; });
+  });
+  el.append(svg, tip);
+}
+
 
 // ---------------- writing ----------------
 function writeScreen(a) {
@@ -283,7 +379,7 @@ function resultScreen(a) {
     <h2>3 הנקודות שהכי עלו לך</h2>
     ${(g.top3 || []).map((t, i) => `<div class="card"><b>${i + 1}. ${esc(t.what_missed)}</b><p class="small">✍️ ${esc(t.what_to_write)}</p></div>`).join("")}
     <h2>פירוט לפי סוגיה</h2>
-    ${g.issues.map(i => `<div class="card"><h3>${esc(i.name)} ${i.is_threshold ? `<span class="tag">סף</span>` : ""}
+    ${g.issues.map(i => `<div class="card"><h3>${esc(i.name)} ${i.is_threshold ? `<span class="tag">סף</span>` : ""}${i.from_weakness ? `<span class="tag weak">חולשה קבועה</span>` : ""}
       <span class="${scoreCls(100 * i.got / (i.points || 1))}">${i.got}/${i.points}</span></h3>
       ${!i.identified ? `<p class="err">לא זוהתה – 0 לכל הסוגיה.</p>` : `<div class="tbl-wrap"><table><tr>${comps.map(c => `<th>${LABELS[c]}</th>`).join("")}</tr>
         <tr>${comps.map(c => `<td>${i.components[c]}/${i.max_components[c]}</td>`).join("")}</tr></table></div>`}

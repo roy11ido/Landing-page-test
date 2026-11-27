@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import config, db, exams, ingest, llm, prompts
+from . import config, db, exams, ingest, llm, progress, prompts
 
 db.init()
 app = FastAPI(title="מאמן מבחנים")
@@ -293,10 +293,52 @@ def regrade(aid: int):
     return run_job("grade", lambda: {"score": exams.grade(aid), "attempt_id": aid})
 
 
+def _cid(course_id: str = None):
+    """'' / None = כל הקורסים, '0' = בלי קורס, אחרת מזהה."""
+    return None if course_id in (None, "", "all") else int(course_id)
+
+
 @app.get("/api/mistakes")
-def mistakes(course_id: int = None):
-    sql = "SELECT * FROM mistakes" + (" WHERE course_id=?" if course_id else "") + " ORDER BY id DESC LIMIT 300"
-    return db.query(sql, (course_id,) if course_id else ())
+def mistakes(course_id: str = None):
+    rows = progress.mistakes(_cid(course_id))
+    for r in rows:
+        r.pop("key", None)
+    return rows
+
+
+@app.get("/api/weaknesses")
+def weaknesses(course_id: str = None):
+    return [{k: v for k, v in w.items() if k != "key"} for w in progress.weaknesses(_cid(course_id))]
+
+
+@app.get("/api/dashboard")
+def dashboard(course_id: str = None):
+    return progress.dashboard(_cid(course_id))
+
+
+@app.get("/api/mistakes/missed")
+def missed(course_id: str = None):
+    return progress.missed_issues(_cid(course_id))
+
+
+class MistakesExam(BaseModel):
+    course_id: int = None
+    time_minutes: int = 45
+    word_limit: int = 600
+    material: str = "חומר סגור"
+
+
+@app.post("/api/exams/mistakes")
+def mistakes_exam(b: MistakesExam):
+    m = progress.missed_issues(b.course_id if b.course_id is not None else 0, 4)
+    if not m:
+        raise HTTPException(400, "אין עדיין טעויות ביומן לקורס הזה")
+
+    def fn():
+        eid, aid = exams.create_exam(b.course_id, "", len(m), b.time_minutes, b.word_limit, b.material,
+                                     kind="mistakes", missed=m)
+        return {"exam_id": eid, "attempt_id": aid}
+    return run_job("exam", fn)
 
 
 # ---------- backup ----------

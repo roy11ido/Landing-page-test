@@ -33,6 +33,13 @@ CREATE TABLE IF NOT EXISTS attempts (
 CREATE TABLE IF NOT EXISTS mistakes (
   id INTEGER PRIMARY KEY, course_id INTEGER, attempt_id INTEGER, date TEXT DEFAULT (date('now','localtime')),
   issue TEXT, error_type TEXT, component_score REAL, component_max REAL, note TEXT);
+CREATE TABLE IF NOT EXISTS issue_results (
+  id INTEGER PRIMARY KEY, attempt_id INTEGER, course_id INTEGER, issue TEXT, points REAL, got REAL,
+  identified INTEGER, ts REAL);
+CREATE TABLE IF NOT EXISTS questions (
+  id INTEGER PRIMARY KEY, course_id INTEGER, topic TEXT, question TEXT NOT NULL, short_answer TEXT,
+  status TEXT DEFAULT 'red', last_date TEXT, source TEXT, source_ref TEXT,
+  created_at TEXT DEFAULT (datetime('now','localtime')));
 CREATE TABLE IF NOT EXISTS jobs (
   id TEXT PRIMARY KEY, kind TEXT, status TEXT, result TEXT, error TEXT,
   created_at TEXT DEFAULT (datetime('now','localtime')));
@@ -77,6 +84,18 @@ def one(sql, args=()):
 def init():
     with tx() as c:
         c.executescript(SCHEMA)
+        _backfill_issue_results(c)
+
+
+def _backfill_issue_results(c):
+    """מבחנים שנבדקו לפני שלב 2: ממלא issue_results מתוך grade_json."""
+    import json
+    rows = c.execute("SELECT a.id, a.grade_json, a.submitted_at, e.course_id FROM attempts a JOIN exams e ON e.id=a.exam_id "
+                     "WHERE a.status='graded' AND a.id NOT IN (SELECT DISTINCT attempt_id FROM issue_results)").fetchall()
+    for r in rows:
+        for i in json.loads(r["grade_json"]).get("issues", []):
+            c.execute("INSERT INTO issue_results(attempt_id, course_id, issue, points, got, identified, ts) VALUES (?,?,?,?,?,?,?)",
+                      (r["id"], r["course_id"], i["name"], i["points"], i["got"], int(i["identified"]), r["submitted_at"]))
 
 
 def backup(dest):
