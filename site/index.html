@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tellr — the AI interviewer for people who think out loud</title>
+<meta name="description" content="Talk it out. Get asked the right questions. Keep your voice. Free forever, 7 days of Pro with no card. $7.99/month.">
+<style>
+  :root {
+    --bg: #faf7f2; --surface: #ffffff; --ink: #1d1b18; --muted: #6b645a; --line: #e6dfd4;
+    --accent: #d9481c; --accent-ink: #ffffff; --ok: #2f7d4f; --radius: 14px;
+    --serif: "Iowan Old Style", "Source Serif 4", Georgia, serif;
+    --sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #161513; --surface: #201e1b; --ink: #f1ece4; --muted: #a59d91; --line: #34302b;
+      --accent: #f0643a; --ok: #5cbf86;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #161513; --surface: #201e1b; --ink: #f1ece4; --muted: #a59d91; --line: #34302b;
+    --accent: #f0643a; --ok: #5cbf86;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 var(--sans); }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 16px; }
+  header { padding: 20px 0; display: flex; justify-content: space-between; align-items: center; }
+  .logo { font-weight: 700; letter-spacing: -0.02em; font-size: 20px; }
+  .logo span { color: var(--accent); }
+  nav a { color: var(--muted); text-decoration: none; margin-left: 18px; font-size: 15px; }
+  h1 { font: 600 clamp(34px, 6vw, 56px)/1.08 var(--serif); letter-spacing: -0.02em; margin: 40px 0 16px; }
+  h2 { font: 600 clamp(26px, 4vw, 34px)/1.15 var(--serif); margin: 0 0 12px; }
+  h3 { margin: 0 0 6px; font-size: 18px; }
+  .lede { font-size: 20px; color: var(--muted); max-width: 640px; }
+  .price-line { margin-top: 14px; font-weight: 600; }
+  section { padding: 56px 0; border-top: 1px solid var(--line); }
+  .hero { border-top: 0; padding-top: 8px; }
+  form { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; max-width: 620px; }
+  input, select { font: inherit; padding: 13px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); min-width: 0; }
+  input[type=email] { flex: 1 1 220px; }
+  select { flex: 1 1 220px; }
+  button { font: 600 16px var(--sans); padding: 13px 22px; border: 0; border-radius: 10px; background: var(--accent); color: var(--accent-ink); cursor: pointer; }
+  button:disabled { opacity: .6; cursor: default; }
+  .note { font-size: 14px; color: var(--muted); margin-top: 8px; }
+  .msg { margin-top: 12px; font-weight: 600; }
+  .msg.ok { color: var(--ok); }
+  .demo { margin-top: 36px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; max-width: 620px; }
+  .demo .you { color: var(--muted); font-size: 15px; }
+  .demo .q { font: 500 22px/1.35 var(--serif); margin: 12px 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: 14px; color: var(--muted); }
+  .saved { color: var(--ok); font-size: 14px; margin-top: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+  .card p { margin: 0; color: var(--muted); }
+  .plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .plan .amt { font: 600 36px var(--serif); }
+  .plan ul { padding-left: 18px; margin: 12px 0 0; color: var(--muted); }
+  .plan.pro { border-color: var(--accent); }
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 15px; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 600; }
+  td.us { font-weight: 600; }
+  footer { padding: 32px 0 48px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">Tellr<span>.</span></div>
+    <nav><a href="#pricing">Pricing</a><a href="#compare">Compare</a></nav>
+  </header>
+
+  <section class="hero">
+    <h1>Talk it out.<br>Get asked the right questions.<br>Keep your voice.</h1>
+    <p class="lede">Tellr is an AI interviewer for people who think best out loud. Record an idea on a walk. Tellr asks the follow-up a sharp editor would ask, remembers what you already said, and turns it into notes that still sound like you.</p>
+    <p class="price-line" data-variant="a">Free forever. 7 days of Pro, no card. Then $7.99/month.</p>
+    <p class="price-line" data-variant="b" hidden>Try Pro free for 24 hours. Then $7.99/month.</p>
+
+    <form id="waitlist" novalidate>
+      <input type="email" name="email" placeholder="you@example.com" required autocomplete="email" aria-label="Email">
+      <select name="current_tool" aria-label="What do you use now?">
+        <option value="">What do you use now?</option>
+        <option>Voicepal</option><option>AudioPen</option><option>Cleft</option><option>Voicenotes</option>
+        <option>Wispr Flow</option><option>ChatGPT / Claude voice</option><option>Phone voice memos</option><option>Nothing yet</option>
+      </select>
+      <button type="submit">Join the beta</button>
+    </form>
+    <p class="note">iOS beta in early 2027. No spam. One email when your invite is ready.</p>
+    <p class="msg" id="msg" role="status" aria-live="polite"></p>
+
+    <div class="demo" aria-label="Example interview">
+      <div class="you">You, 0:42 into a walk: “I think most founders write too much and ship too little…”</div>
+      <div class="q">When did you last see a founder polish a post instead of shipping the thing?</div>
+      <div class="chips"><span class="chip">Skip</span><span class="chip">Refresh</span><span class="chip">Go deeper</span><span class="chip">New angle</span><span class="chip">I'm done</span></div>
+      <div class="saved">✓ Saved on your phone · 0:42</div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Built for how you actually think</h2>
+    <div class="grid">
+      <div class="card"><h3>An interviewer that follows you</h3><p>Skip a question, get a fresh one, go deeper or change the angle. It never asks the same thing twice, and it remembers what you said last week.</p></div>
+      <div class="card"><h3>Every recording is safe</h3><p>Saved to your phone every 5 seconds, and you can see it happen. Offline, crash, phone call, reboot: your words are still there.</p></div>
+      <div class="card"><h3>Your voice, not AI slop</h3><p>Choose how much gets edited. See every change next to your original words. Nothing gets added that you didn't say.</p></div>
+      <div class="card"><h3>Out in one tap</h3><p>Export everything to Markdown, Obsidian or Notion, or copy the whole interview into ChatGPT or Claude.</p></div>
+    </div>
+  </section>
+
+  <section id="pricing">
+    <h2>Pricing, on the page</h2>
+    <div class="plans">
+      <div class="card plan">
+        <h3>Free</h3><div class="amt">$0</div>
+        <ul><li>Unlimited recording, up to 10 min each</li><li>3 interviews a week</li><li>Markdown export</li><li>Your recordings are never locked</li></ul>
+      </div>
+      <div class="card plan pro">
+        <h3>Pro</h3><div class="amt">$7.99<span style="font-size:16px">/mo</span></div>
+        <p>or $59.99/year</p>
+        <ul><li>Unlimited interviews</li><li>Topic memory across sessions</li><li>Drafts in your style</li><li>Bulk export and integrations</li></ul>
+      </div>
+    </div>
+    <p class="note" data-variant="a">7 days of Pro free, no card needed. If you subscribe, we remind you 2 days before any charge. Cancel in one tap.</p>
+    <p class="note" data-variant="b" hidden>24-hour Pro trial, then billed automatically. Cancel anytime in the App Store.</p>
+  </section>
+
+  <section id="compare">
+    <h2>How Tellr compares</h2>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th></th><th>Tellr</th><th>Voicepal</th><th>AudioPen</th><th>Cleft</th></tr></thead>
+      <tbody>
+        <tr><th>Follow-up questions</th><td class="us">Yes, steerable</td><td>Yes</td><td>No</td><td>No</td></tr>
+        <tr><th>Free plan</th><td class="us">Yes + 7-day Pro</td><td>24-hour trial</td><td>Yes, short notes</td><td>Yes, 5 min</td></tr>
+        <tr><th>Monthly</th><td class="us">$7.99</td><td>$9.99</td><td>One-time plans</td><td>$6.99</td></tr>
+        <tr><th>Android</th><td class="us">Yes</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+        <tr><th>Bulk export</th><td class="us">Yes</td><td>One at a time</td><td>Yes</td><td>Yes</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="note">Competitor details from public app store and pricing pages, checked November 2026. Tell us if something changed.</p>
+  </section>
+
+  <footer>© 2026 Tellr. Working name.</footer>
+</div>
+
+<script>
+  // ---- Config -------------------------------------------------------------
+  // Fill in after creating the Supabase project (see site/waitlist.sql).
+  // The anon key is public by design; the table only allows inserts.
+  const SUPABASE_URL = "";
+  const SUPABASE_ANON_KEY = "";
+
+  // ---- Pricing A/B (plan §8.2, experiment #2) -----------------------------
+  // ?v=b shows a 24h-trial variant. The variant is sticky per visitor.
+  function pickVariant() {
+    const fromUrl = new URLSearchParams(location.search).get("v");
+    if (fromUrl === "a" || fromUrl === "b") return fromUrl;
+    try {
+      const saved = localStorage.getItem("tellr_v");
+      if (saved === "a" || saved === "b") return saved;
+      const v = Math.random() < 0.5 ? "a" : "b";
+      localStorage.setItem("tellr_v", v);
+      return v;
+    } catch { return "a"; }
+  }
+  const variant = pickVariant();
+  document.querySelectorAll("[data-variant]").forEach(el => { el.hidden = el.dataset.variant !== variant; });
+
+  // ---- Waitlist -----------------------------------------------------------
+  const form = document.getElementById("waitlist");
+  const msg = document.getElementById("msg");
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const email = form.email.value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.className = "msg"; msg.textContent = "Please enter a valid email."; return; }
+    const row = {
+      email,
+      current_tool: form.current_tool.value || null,
+      variant,
+      referrer: document.referrer || null,
+      utm_source: new URLSearchParams(location.search).get("utm_source"),
+    };
+    const btn = form.querySelector("button");
+    btn.disabled = true;
+    try {
+      if (!SUPABASE_URL) throw new Error("not configured");
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/waitlist`, {
+        method: "POST",
+        headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}`, "Content-Type": "application/json", Prefer: "return=minimal" },
+        body: JSON.stringify(row),
+      });
+      // 409 = already on the list: treat as success.
+      if (!res.ok && res.status !== 409) throw new Error(String(res.status));
+      msg.className = "msg ok";
+      msg.textContent = "You're on the list. We'll email you when your invite is ready.";
+      form.reset();
+    } catch (err) {
+      msg.className = "msg";
+      msg.textContent = "Something went wrong. Please try again in a minute.";
+      console.error("waitlist", err);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>
