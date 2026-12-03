@@ -1,0 +1,10 @@
+{
+  "name": "tellr-recorder",
+  "version": "0.1.0",
+  "description": "Local-first, crash-safe audio recorder for Tellr",
+  "license": "UNLICENSED",
+  "author": "Tellr",
+  "homepage": "https://github.com/roy11ido/landing-page-test",
+  "main": "src/index.ts",
+  "private": true
+}
