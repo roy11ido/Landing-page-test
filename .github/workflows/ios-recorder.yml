@@ -35,7 +35,8 @@ jobs:
 
   app-build:
     name: Expo app — prebuild + simulator build (includes the Expo module bridge)
-    runs-on: macos-15
+    # Intel runner: hosted arm64 macOS capacity was exhausted (jobs never acquired a runner).
+    runs-on: macos-15-intel
     timeout-minutes: 60
     needs: core-tests
     defaults:
@@ -65,5 +66,5 @@ jobs:
           set -o pipefail
           xcodebuild -workspace ios/Tellr.xcworkspace -scheme Tellr \
             -configuration Debug -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
+            -destination 'generic/platform=iOS Simulator' ONLY_ACTIVE_ARCH=YES ARCHS=x86_64 \
             CODE_SIGNING_ALLOWED=NO build | tail -n 200
