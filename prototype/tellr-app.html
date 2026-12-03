@@ -102,7 +102,7 @@ textarea{min-height:96px;resize:vertical}
         <button class="mic" id="micBtn">🎙️ הקלט</button>
         <button class="primary" id="sendBtn" style="flex:1">שלח</button>
       </div>
-      <p class="muted hide" id="micHint" style="margin:8px 0 0">כאן אין הכתבה מובנית — השתמש במיקרופון של המקלדת (🎤 במקלדת של הטלפון).</p>
+      <p class="muted hide" id="micHint" style="margin:8px 0 0">בטלפון הזה ההקלטה עוברת דרך המקלדת: לחץ בתיבה, ואז על 🎤 במקלדת (באייפון: ליד מקש הרווח / למטה מימין). אם אין 🎤: הגדרות ← כללי ← מקלדת ← הפעל הכתבה.</p>
     </div>
     <div class="row" style="margin-top:12px">
       <button id="doneBtn" class="primary" style="flex:1">✅ סיים וקבל טקסט</button>
@@ -366,6 +366,7 @@ function startSession(){
   $('sessTopic').textContent = tp ? 'נושא: '+tp.title : '';
   $('ansLabel').textContent='על מה אתה חושב?'; $('ans').value=''; show('suggest',false); show('err',false);
   renderThread(); screen('session'); $('sessCount').textContent='';
+  if (!dict) setTimeout(focusForKeyboardMic, 50);
   if (!sample) showErr('ה-AI לא זמין בתצוגה הזו — תקבל שאלות מוכנות וטקסט לא ערוך. לחוויה המלאה פתח ב-Chrome במחשב או בדפדפן.');
 }
 
@@ -448,23 +449,24 @@ function openNote(n){
 
 // ---------- dictation ----------
 function initDictation(){
-  if (!dict){ $('micBtn').classList.add('hide'); show('micHint', true); return; }
+  if (!dict){ keyboardMode(); return; }
   dict.onPartial(({text})=>{ $('partial').textContent=text; });
   dict.onFinal(({text})=>{ const a=$('ans'); a.value = a.value ? a.value+text : text.replace(/^\s+/,''); $('partial').textContent=''; });
   dict.onState(({state, reason})=>{
     const on = state!=='idle'; const b=$('micBtn'); b.classList.toggle('on', on);
     b.textContent = state==='starting' ? '…' : on ? '⏹️ עצור' : '🎙️ הקלט';
     if (state==='idle' && reason){
-      if (reason==='not_granted'){ dict=null; $('micBtn').classList.add('hide'); show('micHint',true); }
-      else if (reason==='unavailable'){ dict=null; $('micBtn').classList.add('hide'); show('micHint',true); }
+      if (reason==='not_granted' || reason==='unavailable'){ dict=null; keyboardMode(); toast(reason==='not_granted'?'אין הרשאה למיקרופון בדף — עוברים למיקרופון של המקלדת.':'הקלטה בתוך הדף לא זמינה כאן — עוברים למיקרופון של המקלדת.'); }
       else if (reason==='rate_limited') toast('ההכתבה עמוסה כרגע, נסה שוב עוד רגע.');
       else if (reason==='upstream_error') toast('המיקרופון לא עבד. אפשר להקליד.');
       else if (reason==='time_limit') toast('הגעת לשעה של הקלטה רצופה — לחץ שוב להמשך.');
     }
   });
 }
+function keyboardMode(){ const b=$('micBtn'); b.classList.remove('on'); b.textContent='🎤 הקלטה דרך המקלדת'; show('micHint', true); }
+function focusForKeyboardMic(){ const a=$('ans'); a.focus(); a.scrollIntoView({block:'center'}); show('micHint', true); toast('לחץ על 🎤 בפינת המקלדת ודבר. בסיום לחץ "שלח".'); }
 $('micBtn').addEventListener('click', ()=>{
-  if (!dict) return;
+  if (!dict) { focusForKeyboardMic(); return; }
   if (dict.active()) { dict.stop().catch(()=>{}); return; }
   if (tts) try { tts.stop(); } catch {}
   dict.start().catch(e=>{ if (e&&e.code==='not_granted') toast('אין הרשאה למיקרופון — אפשר להקליד או להשתמש במיקרופון של המקלדת.'); });
