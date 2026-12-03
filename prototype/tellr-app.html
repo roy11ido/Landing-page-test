@@ -1,0 +1,522 @@
+<title>Tellr</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root{--bg:#f7f5f0;--surface:#fff;--ink:#1d1b18;--muted:#6b665d;--line:#e4dfd5;--accent:#c2410c;--accent-ink:#fff;--q:#f1ece2;--ok:#15803d;--warn:#b45309;--mark:#fde68a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#151412;--surface:#1f1d1a;--ink:#f1ede6;--muted:#a49d90;--line:#34302a;--accent:#fb923c;--accent-ink:#1a1206;--q:#2a2622;--ok:#4ade80;--warn:#fbbf24;--mark:#78350f}}
+:root[data-theme="dark"]{--bg:#151412;--surface:#1f1d1a;--ink:#f1ede6;--muted:#a49d90;--line:#34302a;--accent:#fb923c;--accent-ink:#1a1206;--q:#2a2622;--ok:#4ade80;--warn:#fbbf24;--mark:#78350f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+.wrap{max-width:640px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-right)) 120px max(16px,env(safe-area-inset-left))}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:16px}
+h1{font-size:22px;margin:0;letter-spacing:-.01em}h1 small{font-weight:400;color:var(--muted);font-size:14px}
+h2{font-size:17px;margin:20px 0 8px}
+button{font:inherit;cursor:pointer;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:10px 14px;min-height:44px}
+button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+button.ghost{background:transparent;border-color:transparent;color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+select,textarea,input{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%}
+textarea{min-height:96px;resize:vertical}
+.big{width:100%;font-size:18px;padding:16px;min-height:56px}
+.muted{color:var(--muted);font-size:14px}
+.notes{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.notes li button{width:100%;text-align:start;display:block}
+.notes .t{font-weight:600;display:block}.notes .m{color:var(--muted);font-size:13px}
+.thread{display:grid;gap:10px;margin-bottom:12px}
+.bub{padding:12px 14px;border-radius:16px;white-space:pre-wrap;word-wrap:break-word}
+.bub.q{background:var(--q);font-weight:600}
+.bub.q .meta{display:block;font-weight:400;font-size:12px;color:var(--muted);margin-top:4px}
+.bub.a{background:var(--surface);border:1px solid var(--line)}
+.bub.skip{opacity:.5;text-decoration:line-through}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px;margin:8px 0}
+.controls button{font-size:14px;padding:8px}
+.rate button{min-width:44px}.rate button.on{border-color:var(--accent);color:var(--accent)}
+.partial{color:var(--muted);font-style:italic;min-height:1.5em;font-size:14px}
+.mic.on{background:var(--accent);color:var(--accent-ink)}
+.banner{padding:10px 12px;border-radius:12px;background:var(--q);font-size:14px;margin:8px 0}
+.banner.warn{border:1px solid var(--warn)}
+.out{white-space:pre-wrap;line-height:1.7}
+.out mark{background:var(--mark);color:inherit;border-radius:4px;padding:0 2px}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{border:0;border-radius:0;flex:1}.seg button.on{background:var(--accent);color:var(--accent-ink)}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:s 0.8s linear infinite;vertical-align:-2px}
+@keyframes s{to{transform:rotate(360deg)}}
+.hide{display:none!important}
+.toast{position:fixed;bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;max-width:90vw;z-index:9}
+</style>
+
+<div class="wrap" dir="rtl" id="app">
+  <header>
+    <h1>Tellr <small>מראיין לרעיונות שלך</small></h1>
+    <button class="ghost" id="ttsBtn" title="הקראת שאלות" aria-pressed="false">🔈 הקראה</button>
+  </header>
+
+  <!-- HOME -->
+  <section id="home">
+    <div class="card">
+      <label class="muted" for="topicSel">נושא (זיכרון שמצטבר בין הקלטות)</label>
+      <div class="row" style="margin:6px 0 12px">
+        <select id="topicSel" style="flex:1"></select>
+        <button id="newTopicBtn">+ נושא</button>
+      </div>
+      <div id="newTopicRow" class="row hide" style="margin-bottom:12px">
+        <input id="newTopicInp" placeholder="למשל: ספר על הרגלים" maxlength="80" style="flex:1">
+        <button id="newTopicSave">שמור</button>
+      </div>
+      <button class="primary big" id="startBtn">🎙️ התחל לדבר</button>
+      <p class="muted" style="margin:10px 0 0">תגיד מחשבה גולמית. Tellr ישאל שאלה אחת בכל פעם כדי לחלץ ממך יותר — ובסוף יחזיר טקסט נקי במילים שלך.</p>
+    </div>
+    <h2>ההקלטות שלך</h2>
+    <ul class="notes" id="notesList"></ul>
+    <p class="muted" id="emptyNotes">עוד אין כלום. התחל מלמעלה.</p>
+    <p class="muted" id="storeNote"></p>
+  </section>
+
+  <!-- SESSION -->
+  <section id="session" class="hide">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <span class="muted" id="sessTopic"></span>
+      <span class="muted" id="sessCount"></span>
+    </div>
+    <div class="thread" id="thread"></div>
+    <div id="qTools" class="hide">
+      <div class="row rate" style="justify-content:space-between">
+        <span class="muted">שאלה טובה?</span>
+        <span class="row"><button id="up" aria-label="שאלה טובה">👍</button><button id="down" aria-label="שאלה לא טובה">👎</button></span>
+      </div>
+      <div class="controls">
+        <button data-c="skip">⏭️ דלג</button>
+        <button data-c="refresh">🔄 שאלה אחרת</button>
+        <button data-c="deeper">⬇️ עמוק יותר</button>
+        <button data-c="new_angle">↪️ זווית חדשה</button>
+      </div>
+    </div>
+    <div class="banner hide" id="suggest"></div>
+    <div class="banner warn hide" id="err"></div>
+    <div class="card" id="composer">
+      <label class="muted" for="ans" id="ansLabel">על מה אתה חושב?</label>
+      <textarea id="ans" dir="auto" placeholder="דבר או הקלד…"></textarea>
+      <div class="partial" id="partial"></div>
+      <div class="row">
+        <button class="mic" id="micBtn">🎙️ הקלט</button>
+        <button class="primary" id="sendBtn" style="flex:1">שלח</button>
+      </div>
+      <p class="muted hide" id="micHint" style="margin:8px 0 0">כאן אין הכתבה מובנית — השתמש במיקרופון של המקלדת (🎤 במקלדת של הטלפון).</p>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button id="doneBtn" class="primary" style="flex:1">✅ סיים וקבל טקסט</button>
+      <button class="ghost" id="abandonBtn">ביטול</button>
+    </div>
+  </section>
+
+  <!-- OUTPUT -->
+  <section id="output" class="hide">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <button class="ghost" id="backHome">→ חזרה</button>
+      <span class="muted" id="outMeta"></span>
+    </div>
+    <input id="outTitle" dir="auto" maxlength="120" style="font-weight:600;margin-bottom:10px">
+    <div class="seg" id="levels" role="group" aria-label="רמת עריכה">
+      <button data-l="1">מינימלי</button><button data-l="2">נקי</button><button data-l="3">מסודר</button>
+    </div>
+    <p class="muted" style="margin:6px 0">משפטים <mark>מסומנים</mark> = נוסחו מחדש ע״י ה-AI (לא תוכן חדש). בדוק אותם.</p>
+    <div class="card out" id="outText" dir="auto"></div>
+    <div class="controls" style="margin-top:12px">
+      <button id="copyClean">📋 העתק טקסט</button>
+      <button id="copyLLM">🤖 העתק ל-ChatGPT/Claude</button>
+      <button id="dlMd">⬇️ Markdown</button>
+      <button id="mkPost">✍️ טיוטת פוסט</button>
+    </div>
+    <div id="postBox" class="hide"><h2>טיוטת פוסט</h2><div class="card out" id="postText" dir="auto"></div>
+      <div class="row" style="margin-top:8px"><button id="copyPost">📋 העתק פוסט</button></div></div>
+    <h2>תמליל מלא</h2>
+    <div class="thread" id="outThread"></div>
+    <button class="ghost" id="delNote" style="color:var(--warn)">מחק הקלטה</button>
+  </section>
+
+  <p class="muted" style="margin-top:28px;font-size:12px">גרסת ניסוי. התוכן שלך נשמר פרטי לחשבון שלך. דירוגי 👍/👎 נשמרים יחד עם טקסט השאלה בלבד (בלי התשובות שלך) כדי לשפר את השאלות.</p>
+</div>
+<div class="toast hide" id="toast" role="status"></div>
+
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const show = (id, on) => $(id).classList.toggle('hide', !on);
+let toastT; const toast = m => { const t=$('toast'); t.textContent=m; t.classList.remove('hide'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.add('hide'),2600); };
+const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+// ---------- capabilities (all optional) ----------
+let sample=null, dict=null, tts=null, db=null, downloads=null, userId=null;
+const capsReady = (async () => {
+  const c = window.claude;
+  if (!c || !c.use) return;
+  [sample, dict, tts, db, downloads] = await Promise.all(['sample','dictation','tts','db','downloads'].map(n => c.use(n).catch(()=>null)));
+  if (db) { try { const u = await c.use('user'); userId = u ? await u.id() : null; } catch { userId=null; } if (!userId) db = null; }
+})();
+
+// ---------- storage: private db, else localStorage ----------
+const LS='tellr:v1:';
+const store = {
+  col(){ return db.collection('data/users/'+userId); },
+  async all(){
+    if (db) { const s = await this.col().get(); return s.docs.map(d => ({...d.data(), _id:d.id})); }
+    const out=[]; try { for (let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if (k.startsWith(LS)) out.push({...JSON.parse(localStorage.getItem(k)), _id:k.slice(LS.length)}); } } catch {}
+    return out;
+  },
+  async put(id, obj){
+    const clean = JSON.parse(JSON.stringify(obj)); delete clean._id;
+    if (db) return this.col().doc(id).set(clean);
+    try { localStorage.setItem(LS+id, JSON.stringify(clean)); } catch {}
+  },
+  async del(id){ if (db) return this.col().doc(id).delete(); try { localStorage.removeItem(LS+id); } catch {} }
+};
+let ratingsBuf=[];
+async function saveRatings(){ // shared doc readable only by the artifact owner/editors: question text + rating, never answers
+  if (!db || !ratingsBuf.length) return;
+  const ref = db.doc('ratings/'+userId);
+  try { const s = await ref.get(); const prev = s.exists ? (s.data().items||[]) : []; await ref.set({items:[...prev, ...ratingsBuf].slice(-300), updated:Date.now()}); ratingsBuf=[]; } catch {}
+}
+
+// ---------- interviewer logic (port of interviewer/src) ----------
+const TYPES=['clarify','example','challenge','so_what','specificity','connect','structure'];
+const TYPE_HE={clarify:'הבהרה',example:'דוגמה',challenge:'אתגור',so_what:'אז מה?',specificity:'דיוק',connect:'חיבור',structure:'מבנה'};
+const SOFT=5, HARD=12;
+const STOP=new Set('the a an is are was were be to of and or in on at for with that this it you your do does did what why how which i me my we our he ' .split(' ').concat('את של על עם זה זו מה למה איך אני אתה את הוא היא אנחנו לא כן גם אם כי או יש אין שלך שלי'.split(' ')));
+const norm = s => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu,' ').split(/\s+/).filter(w=>w && !STOP.has(w));
+const grams = w => { const g=new Set(w); for(let i=0;i<w.length-1;i++) g.add(w[i]+' '+w[i+1]); return g; };
+const jacc=(a,b)=>{ const A=grams(norm(a)),B=grams(norm(b)); if(!A.size||!B.size) return 0; let i=0; A.forEach(x=>B.has(x)&&i++); return i/(A.size+B.size-i); };
+const isDup=(t,prev)=>prev.some(p=>jacc(t,p)>=0.5);
+const detectLang = s => ((s.match(/[֐-׿]/g)||[]).length > (s.match(/[A-Za-z]/g)||[]).length) ? 'he':'en';
+const BANK={
+ he:{clarify:['מה בדיוק אתה מתכוון כשאתה אומר את זה?','אפשר להגיד את זה במשפט אחד?'],example:['תן דוגמה אחת אמיתית מהחיים שלך.','מתי זה קרה לך בפעם האחרונה?'],challenge:['מה הכי חזק שמישהו יגיד נגד זה?','איפה זה לא נכון?'],so_what:['למה זה חשוב לך דווקא עכשיו?','מה ישתנה אם זה נכון?'],specificity:['כמה, מתי, מי — תן מספר אחד.','מה הצעד הראשון הקונקרטי?'],connect:['איך זה מתחבר למה שאמרת בפעם הקודמת על הנושא?'],structure:['מה שלוש הנקודות העיקריות שאמרת עד עכשיו?','מה המסקנה אחרי כל זה?']},
+ en:{clarify:['What exactly do you mean by that?','Can you say it in one sentence?'],example:['Give one real example from your life.','When did this last happen to you?'],challenge:['What is the strongest argument against this?','Where is this not true?'],so_what:['Why does this matter to you right now?','What changes if this is true?'],specificity:['How much, when, who — give one number.','What is the first concrete step?'],connect:['How does this connect to what you said last time on this topic?'],structure:['What are the three main points so far?','What is the conclusion after all this?']}
+};
+
+let S=null; // current session
+const asked = () => S.turns.filter(t=>t.q && !t.q.skipped).length;
+const allQs = () => S.turns.filter(t=>t.q).map(t=>t.q.text);
+const allowedTypes = () => TYPES.filter(t => (t!=='connect' || (S.memory && S.memory.summary)) && (t!=='structure' || S.turns.filter(x=>x.a).length>=3));
+
+function transcriptText(){
+  return S.turns.map(t => (t.q ? (t.q.skipped ? '' : 'Q: '+t.q.text+'\n') : '') + (t.a ? 'A: '+t.a : '')).filter(Boolean).join('\n');
+}
+
+async function generate(force){
+  const types = force ? force.filter(t=>allowedTypes().includes(t)) : allowedTypes();
+  const lang = detectLang(S.turns.map(t=>t.a||'').join(' ')) ;
+  const mem = S.memory && S.memory.summary ? `TOPIC MEMORY (from earlier sessions on "${S.topicTitle}"):\nSummary: ${S.memory.summary}\nOpen threads: ${(S.memory.openThreads||[]).join(' | ')}\nQuestions already asked in earlier sessions: ${(S.memory.askedQuestions||[]).slice(-30).join(' | ')}\n` : '';
+  const prompt = `You are a sharp, warm interviewer helping someone think out loud. Your only job: ask the ONE next question that pulls out what they have not said yet.
+First, silently find the gaps in what they said: vague claims, missing examples, untested assumptions, missing stakes, missing numbers, loose structure.
+Then write 3 DIFFERENT candidate questions.
+Rules for every question:
+- One question only, at most 20 words, no preamble, no compliments, no summarizing.
+- Write in the SAME language the person speaks (${lang==='he'?'Hebrew':'English'}).
+- Never repeat or rephrase a question already asked (listed below).
+- Build on their exact words; be specific to them, never generic.
+- Each candidate must have a "type" from: ${types.join(', ')}.${force?' Prefer these types strongly.':''}
+${S.mode==='deeper'?'- The person asked to go DEEPER on their last answer: dig into its most interesting specific detail.\n':''}${S.mode==='new_angle'?'- The person asked for a NEW ANGLE: leave the current thread and open a different aspect of the topic.\n':''}
+Also return "depth_remaining": your estimate 0-10 of how much meaningful material is still unexplored.
+${mem}
+QUESTIONS ALREADY ASKED THIS SESSION: ${allQs().join(' | ') || '(none)'}
+
+TRANSCRIPT SO FAR:
+${transcriptText()}
+
+Reply with JSON only: {"candidates":[{"type":"...","text":"..."}],"depth_remaining":0}`;
+  let cands=[], depth=5, source='llm';
+  if (sample) {
+    try {
+      const r = await sample.json(prompt, {modelTier: S.free ? 'quick':'default', cache:false});
+      cands = (r && Array.isArray(r.candidates) ? r.candidates : []).filter(c=>c && typeof c.text==='string' && TYPES.includes(c.type));
+      if (typeof r?.depth_remaining==='number') depth=r.depth_remaining;
+    } catch(e){ handleSampleErr(e); }
+  }
+  const prev=[...allQs(), ...((S.memory&&S.memory.askedQuestions)||[])];
+  cands = cands.filter(c=>types.includes(c.type) && c.text.split(/\s+/).length<=28 && !isDup(c.text, prev));
+  // pairwise dedupe
+  cands = cands.filter((c,i)=>!cands.slice(0,i).some(p=>jacc(p.text,c.text)>=0.5));
+  if (!cands.length) {
+    source='bank';
+    const pool=[]; types.forEach(t=>(BANK[lang][t]||[]).forEach(text=>pool.push({type:t,text})));
+    cands = pool.filter(c=>!isDup(c.text, prev)).sort(()=>Math.random()-.5).slice(0,3);
+  }
+  return {cands: cands.map(c=>({...c, source})), depth};
+}
+
+function handleSampleErr(e){
+  const code=e&&e.code;
+  if (code==='not_granted'){ sample=null; showErr('לא ניתנה הרשאה ל-AI בדף הזה. עוברים לשאלות מוכנות. אפשר להפעיל מחדש בתפריט ההרשאות של הדף.'); }
+  else if (code==='rate_limited') showErr('הגעת למגבלת שימוש זמנית. משתמש בשאלות מוכנות; נסה שוב בעוד כמה דקות.');
+  else showErr('ה-AI לא ענה הפעם — שאלה מוכנה במקום.');
+}
+const showErr = m => { $('err').textContent=m; show('err',true); };
+
+async function nextQuestion(force){
+  setBusy(true); show('err',false);
+  const {cands, depth} = await generate(force);
+  S.mode=null; setBusy(false);
+  if (!cands.length){ return finish('exhausted'); }
+  S.pending = cands.slice(1);
+  pushQ(cands[0]);
+  S.depth = depth;
+  updateSuggest();
+}
+
+function pushQ(c){
+  const q={id:uid(), type:c.type, text:c.text.trim(), source:c.source};
+  S.turns.push({q}); renderThread(); $('ansLabel').textContent='התשובה שלך';
+  speak(q.text);
+}
+const curQ = () => { const t=S.turns[S.turns.length-1]; return t && t.q && !t.a && !t.q.skipped ? t.q : null; };
+
+function updateSuggest(){
+  const n=asked(); const last2=S.turns.filter(t=>t.q).slice(-2);
+  let msg='';
+  if (n>=SOFT) msg='יש לך כבר הרבה חומר. אפשר לסיים ולקבל טקסט — או להמשיך עוד קצת.';
+  else if (last2.length===2 && last2.every(t=>t.q.skipped)) msg='דילגת פעמיים ברצף. אולי סיימת? לחץ "סיים".';
+  else if (S.depth<=2 && n>=2) msg='נראה שכיסית את רוב מה שיש. מוכן לסיים?';
+  $('suggest').textContent=msg; show('suggest', !!msg);
+  $('sessCount').textContent = `${n} שאלות`;
+}
+
+async function submitAnswer(){
+  const text=$('ans').value.trim();
+  if (!text) return;
+  if (dict && dict.active()) { try { await dict.stop(); } catch {} }
+  const q=curQ();
+  if (q) S.turns[S.turns.length-1].a=text; else S.turns.push({a:text});
+  $('ans').value=''; $('partial').textContent='';
+  renderThread(); save();
+  if (asked()>=HARD) return finish('hard_limit');
+  nextQuestion();
+}
+
+async function control(c){
+  const q=curQ(); if (!q || S.busy) return;
+  if (c==='skip'){ q.skipped=true; renderThread(); save(); if (S.turns.filter(t=>t.q).length>=HARD) return finish('hard_limit'); return nextQuestion(); }
+  if (c==='refresh'){
+    S.turns.pop();
+    const alt = (S.pending||[]).shift();
+    if (alt) { pushQ(alt); return; }
+    return nextQuestion();
+  }
+  S.turns.pop(); S.mode=c; renderThread();
+  nextQuestion(c==='deeper' ? ['example','specificity','so_what','clarify'] : ['challenge','connect','so_what','structure']);
+}
+
+function rate(v){
+  const q=curQ() || [...S.turns].reverse().find(t=>t.q && !t.q.skipped)?.q; if (!q) return;
+  q.rating = q.rating===v ? null : v;
+  $('up').classList.toggle('on', q.rating===1); $('down').classList.toggle('on', q.rating===-1);
+  if (q.rating) ratingsBuf.push({q:q.text, type:q.type, source:q.source, r:q.rating, n:S.turns.filter(t=>t.q).length, ts:Date.now()});
+  save();
+}
+
+// ---------- rendering ----------
+function bubble(cls, text, meta){ const d=document.createElement('div'); d.className='bub '+cls; d.dir='auto'; d.textContent=text; if(meta){const m=document.createElement('span'); m.className='meta'; m.textContent=meta; d.appendChild(m);} return d; }
+function renderThreadInto(el, turns){
+  el.replaceChildren();
+  turns.forEach(t=>{
+    if (t.q) el.appendChild(bubble('q'+(t.q.skipped?' skip':''), t.q.text, TYPE_HE[t.q.type]+(t.q.source==='bank'?' · מוכנה':'')+(t.q.rating===1?' · 👍':t.q.rating===-1?' · 👎':'')));
+    if (t.a) el.appendChild(bubble('a', t.a));
+  });
+}
+function renderThread(){
+  renderThreadInto($('thread'), S.turns);
+  const q=curQ(); show('qTools', !!q && !S.busy);
+  if (q){ $('up').classList.toggle('on', q.rating===1); $('down').classList.toggle('on', q.rating===-1); }
+  $('composer').scrollIntoView({block:'end', behavior:'smooth'});
+}
+function setBusy(b){
+  S.busy=b; $('sendBtn').disabled=b; $('doneBtn').disabled=b;
+  let sp=$('thinking'); if (b && !sp){ sp=document.createElement('div'); sp.id='thinking'; sp.className='muted'; sp.innerHTML='<span class="spin"></span> חושב על השאלה הבאה…'; $('thread').appendChild(sp);} if(!b && sp) sp.remove();
+  show('qTools', !b && !!curQ());
+}
+function screen(name){ ['home','session','output'].forEach(s=>show(s, s===name)); window.scrollTo(0,0); }
+
+// ---------- data: topics + notes ----------
+let docs=[];
+const topics = () => docs.filter(d=>d.kind==='topic').sort((a,b)=>b.updated-a.updated);
+const notes = () => docs.filter(d=>d.kind==='note').sort((a,b)=>b.created-a.created);
+async function refresh(){
+  try { docs = await store.all(); } catch { docs=[]; toast('לא הצלחתי לטעון. מנסה שוב בכניסה הבאה.'); }
+  const sel=$('topicSel'), cur=sel.value; sel.replaceChildren();
+  const o0=document.createElement('option'); o0.value=''; o0.textContent='ללא נושא'; sel.appendChild(o0);
+  topics().forEach(t=>{ const o=document.createElement('option'); o.value=t._id; o.textContent=t.title; sel.appendChild(o); });
+  sel.value = [...sel.options].some(o=>o.value===cur) ? cur : '';
+  const ul=$('notesList'); ul.replaceChildren();
+  notes().forEach(n=>{
+    const li=document.createElement('li'), b=document.createElement('button');
+    const t=document.createElement('span'); t.className='t'; t.dir='auto'; t.textContent=n.title||'(ללא כותרת)';
+    const m=document.createElement('span'); m.className='m'; const tp=docs.find(d=>d._id===n.topicId);
+    m.textContent=new Date(n.created).toLocaleDateString('he-IL')+' · '+(n.turns||[]).filter(x=>x.q&&!x.q.skipped).length+' שאלות'+(tp?' · '+tp.title:'')+(n.output?'':' · לא הסתיים');
+    b.append(t,m); b.onclick=()=>openNote(n); li.appendChild(b); ul.appendChild(li);
+  });
+  show('emptyNotes', !notes().length);
+}
+let saveT, saving=Promise.resolve();
+function flush(){ clearTimeout(saveT); const snap={kind:'note', topicId:S.topicId, title:S.title||'', created:S.created, turns:S.turns, output:S.output||null, level:S.level||2, post:S.post||null}; saving=saving.then(()=>store.put(S.id, snap)).catch(()=>toast('השמירה נכשלה — הטקסט עדיין על המסך.')); return saving; }
+function save(){ clearTimeout(saveT); saveT=setTimeout(flush, 400); }
+
+// ---------- session start ----------
+function startSession(){
+  const tId=$('topicSel').value||null; const tp=docs.find(d=>d._id===tId);
+  S={id:'note_'+uid(), topicId:tId, topicTitle:tp?tp.title:'', memory:tp?tp.memory:null, created:Date.now(), turns:[], pending:[], depth:10, free:false};
+  $('sessTopic').textContent = tp ? 'נושא: '+tp.title : '';
+  $('ansLabel').textContent='על מה אתה חושב?'; $('ans').value=''; show('suggest',false); show('err',false);
+  renderThread(); screen('session'); $('sessCount').textContent='';
+  if (!sample) showErr('ה-AI לא זמין בתצוגה הזו — תקבל שאלות מוכנות וטקסט לא ערוך. לחוויה המלאה פתח ב-Chrome במחשב או בדפדפן.');
+}
+
+// ---------- output ----------
+async function finish(reason){
+  if (dict && dict.active()) { try { await dict.stop(); } catch {} }
+  const pend=$('ans').value.trim(); if (pend){ const q=curQ(); if(q) S.turns[S.turns.length-1].a=pend; else S.turns.push({a:pend}); $('ans').value=''; }
+  const lastT=S.turns[S.turns.length-1]; if (lastT && lastT.q && !lastT.a && !lastT.q.skipped) S.turns.pop();
+  if (!S.turns.some(t=>t.a)) { toast('אין עדיין מה לסכם — תגיד משהו קודם.'); return; }
+  S.level=2; S.output=null; S.post=null; screen('output'); renderOutput(); await buildOutput();
+  if (reason==='hard_limit') toast('הגעת ל-12 שאלות — הנה הטקסט.');
+  saveRatings();
+}
+
+const answersOnly = () => S.turns.filter(t=>t.a).map(t=>t.a).join('\n\n');
+async function buildOutput(){
+  const lvl=S.level;
+  $('outText').innerHTML='<span class="spin"></span> מנקה את הטקסט…';
+  if (!sample){ S.output=S.output||{}; S.output[lvl]={text:answersOnly(),added:[]}; S.title=S.title||answersOnly().split(/\s+/).slice(0,6).join(' '); renderOutput(); save(); return; }
+  const levels={1:'Level 1 MINIMAL: remove filler words (um, like, כאילו, אה), false starts and repetitions. Keep their wording and order.',2:'Level 2 CLEAN: level 1 plus fix grammar and merge fragments into clear sentences and paragraphs. Keep their voice.',3:'Level 3 ORGANIZED: level 2 plus group related points under short headings and order them logically.'};
+  const prompt=`Turn a spoken interview transcript into the speaker's own clean text.
+${levels[lvl]}
+HARD RULES:
+- Use ONLY what the speaker (A:) said. Never add facts, examples, opinions or conclusions they did not say. The interviewer questions (Q:) are context only; do not copy them.
+- Write in the speaker's language and first person.
+- List in "added" every sentence of your output that you rephrased so heavily it is no longer close to their words (exact sentence text as it appears in "text"). Empty list if none.
+- "title": a 3-7 word title in their language.
+- "topic_summary": 2-3 sentences of what is now known on this topic, merging the previous summary below with this session.
+- "open_threads": up to 4 short unresolved points worth asking about next time.
+PREVIOUS TOPIC SUMMARY: ${(S.memory&&S.memory.summary)||'(none)'}
+
+TRANSCRIPT:
+${transcriptText()}
+
+Reply with JSON only: {"title":"","text":"","added":[],"topic_summary":"","open_threads":[]}`;
+  try {
+    const r = await sample.json(prompt, {modelTier:'default', cache:false});
+    S.output = S.output||{}; S.output[lvl]={text:String(r.text||''), added:Array.isArray(r.added)?r.added.filter(x=>typeof x==='string'):[]};
+    if (!S.title && r.title) S.title=String(r.title).slice(0,120);
+    if (S.topicId && r.topic_summary) await updateTopic(String(r.topic_summary), Array.isArray(r.open_threads)?r.open_threads.map(String).slice(0,4):[]);
+  } catch(e){
+    handleSampleErr(e); S.output=S.output||{}; S.output[lvl]={text:answersOnly(), added:[]}; toast('לא הצלחתי לנקות — מוצג הטקסט המקורי.');
+  }
+  renderOutput(); save();
+}
+async function updateTopic(summary, threads){
+  const tp=docs.find(d=>d._id===S.topicId); if (!tp || S.topicUpdated) return; S.topicUpdated=true;
+  const asked=[...((tp.memory&&tp.memory.askedQuestions)||[]), ...S.turns.filter(t=>t.q&&!t.q.skipped).map(t=>t.q.text)].slice(-60);
+  tp.memory={summary, openThreads:threads, askedQuestions:asked}; tp.updated=Date.now();
+  try { await store.put(tp._id, tp); } catch {}
+}
+function renderOutput(){
+  $('outTitle').value=S.title||''; $('outMeta').textContent=new Date(S.created).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'});
+  [...$('levels').children].forEach(b=>b.classList.toggle('on', +b.dataset.l===S.level));
+  const o=S.output&&S.output[S.level]; const el=$('outText');
+  if (o){ el.replaceChildren(); let rest=o.text; const marks=o.added.filter(s=>s && rest.includes(s));
+    // split text on added sentences, mark them
+    while (rest){ let idx=-1, hit=''; marks.forEach(s=>{const i=rest.indexOf(s); if(i>=0&&(idx<0||i<idx)){idx=i;hit=s;}}); if(idx<0){el.append(rest);break;} el.append(rest.slice(0,idx)); const m=document.createElement('mark'); m.textContent=hit; el.append(m); rest=rest.slice(idx+hit.length); }
+  }
+  renderThreadInto($('outThread'), S.turns);
+  show('postBox', !!S.post); if (S.post) $('postText').textContent=S.post;
+}
+const curText = () => (S.output&&S.output[S.level]&&S.output[S.level].text)||answersOnly();
+function copyLLMText(){
+  return `I recorded my raw thinking and was interviewed about it. Below is the transcript. Help me turn it into something useful. Ask me what I want (post, plan, email, outline) before writing, and do not invent facts I did not say.\n\n# ${S.title||'Notes'}\n\n${S.turns.map(t=>(t.q&&!t.q.skipped?'**Q:** '+t.q.text+'\n\n':'')+(t.a?t.a+'\n':'')).join('\n')}`;
+}
+function md(){ return `---\ntitle: "${(S.title||'Note').replace(/"/g,"'")}"\ndate: ${new Date(S.created).toISOString().slice(0,10)}\n${S.topicTitle?`topic: "${S.topicTitle.replace(/"/g,"'")}"\n`:''}source: tellr\n---\n\n# ${S.title||'Note'}\n\n${curText()}\n\n## Transcript\n\n${S.turns.map(t=>(t.q&&!t.q.skipped?'> '+t.q.text+'\n\n':'')+(t.a?t.a+'\n':'')).join('\n')}`; }
+async function copy(text){ try { await navigator.clipboard.writeText(text); toast('הועתק ✓'); } catch { toast('ההעתקה נחסמה — סמן והעתק ידנית.'); } }
+
+function openNote(n){
+  S={id:n._id, topicId:n.topicId, topicTitle:'', memory:null, created:n.created, turns:n.turns||[], title:n.title, output:n.output, level:n.level||2, post:n.post, topicUpdated:true};
+  const tp=docs.find(d=>d._id===n.topicId); if (tp){S.topicTitle=tp.title; S.memory=tp.memory;}
+  if (!n.output){ // unfinished: resume
+    $('sessTopic').textContent = tp ? 'נושא: '+tp.title : ''; screen('session'); renderThread(); updateSuggest();
+    if (!curQ() && S.turns.some(t=>t.a)) nextQuestion();
+    return;
+  }
+  screen('output'); renderOutput();
+}
+
+// ---------- dictation ----------
+function initDictation(){
+  if (!dict){ $('micBtn').classList.add('hide'); show('micHint', true); return; }
+  dict.onPartial(({text})=>{ $('partial').textContent=text; });
+  dict.onFinal(({text})=>{ const a=$('ans'); a.value = a.value ? a.value+text : text.replace(/^\s+/,''); $('partial').textContent=''; });
+  dict.onState(({state, reason})=>{
+    const on = state!=='idle'; const b=$('micBtn'); b.classList.toggle('on', on);
+    b.textContent = state==='starting' ? '…' : on ? '⏹️ עצור' : '🎙️ הקלט';
+    if (state==='idle' && reason){
+      if (reason==='not_granted'){ dict=null; $('micBtn').classList.add('hide'); show('micHint',true); }
+      else if (reason==='unavailable'){ dict=null; $('micBtn').classList.add('hide'); show('micHint',true); }
+      else if (reason==='rate_limited') toast('ההכתבה עמוסה כרגע, נסה שוב עוד רגע.');
+      else if (reason==='upstream_error') toast('המיקרופון לא עבד. אפשר להקליד.');
+      else if (reason==='time_limit') toast('הגעת לשעה של הקלטה רצופה — לחץ שוב להמשך.');
+    }
+  });
+}
+$('micBtn').addEventListener('click', ()=>{
+  if (!dict) return;
+  if (dict.active()) { dict.stop().catch(()=>{}); return; }
+  if (tts) try { tts.stop(); } catch {}
+  dict.start().catch(e=>{ if (e&&e.code==='not_granted') toast('אין הרשאה למיקרופון — אפשר להקליד או להשתמש במיקרופון של המקלדת.'); });
+});
+
+// ---------- TTS ----------
+let ttsOn=false; try { ttsOn = localStorage.getItem('tellr:tts')==='1'; } catch {}
+function paintTts(){ $('ttsBtn').textContent = ttsOn ? '🔊 הקראה' : '🔈 הקראה'; $('ttsBtn').setAttribute('aria-pressed', String(ttsOn)); }
+$('ttsBtn').onclick=()=>{ ttsOn=!ttsOn; try{localStorage.setItem('tellr:tts', ttsOn?'1':'0');}catch{} paintTts(); if(!ttsOn&&tts) try{tts.stop();}catch{} toast(ttsOn?'השאלות יוקראו בקול':'הקראה כבויה'); };
+function speak(text){ if (!ttsOn || !tts) return; tts.speak(text).catch(e=>{ if (e&&e.code==='not_granted'){ tts=null; show('ttsBtn',false);} }); }
+
+// ---------- wiring ----------
+$('newTopicBtn').onclick=()=>{ show('newTopicRow', true); $('newTopicInp').focus(); };
+$('newTopicSave').onclick=async()=>{ const v=$('newTopicInp').value.trim(); if(!v) return; const id='topic_'+uid(); const t={kind:'topic', title:v.slice(0,80), created:Date.now(), updated:Date.now(), memory:null}; docs.push({...t,_id:id}); try{await store.put(id,t);}catch{toast('לא נשמר');} $('newTopicInp').value=''; show('newTopicRow',false); await refresh(); $('topicSel').value=id; };
+$('startBtn').onclick=startSession;
+$('sendBtn').onclick=submitAnswer;
+$('ans').addEventListener('keydown', e=>{ if (e.key==='Enter' && (e.metaKey||e.ctrlKey)) submitAnswer(); });
+document.querySelectorAll('.controls button[data-c]').forEach(b=>b.onclick=()=>control(b.dataset.c));
+$('up').onclick=()=>rate(1); $('down').onclick=()=>rate(-1);
+$('doneBtn').onclick=()=>finish('user');
+$('abandonBtn').onclick=async()=>{ if (dict&&dict.active()) try{await dict.stop();}catch{} clearTimeout(saveT); if (!S.turns.some(t=>t.a)) { await store.del(S.id).catch(()=>{}); } else await flush(); screen('home'); refresh(); };
+$('backHome').onclick=async()=>{ await flush(); saveRatings(); screen('home'); refresh(); };
+$('levels').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; S.level=+b.dataset.l; renderOutput(); if(!S.output||!S.output[S.level]) buildOutput(); else save(); };
+$('outTitle').oninput=()=>{ S.title=$('outTitle').value; save(); };
+$('copyClean').onclick=()=>copy(curText());
+$('copyLLM').onclick=()=>copy(copyLLMText());
+$('copyPost').onclick=()=>copy(S.post||'');
+$('dlMd').onclick=()=>{
+  const name=((S.title||'tellr-note').replace(/[\\/:*?"<>|]+/g,'').trim().slice(0,60)||'tellr-note')+'.md';
+  if (!downloads){ copy(md()); toast('הורדה לא זמינה כאן — ה-Markdown הועתק'); return; }
+  downloads.save({filename:name, data:md()}).then(()=>toast('נשמר ✓')).catch(e=>{ if(e&&e.code!=='declined'&&e.code!=='cancelled') toast('השמירה לא הצליחה'); });
+};
+$('mkPost').onclick=async()=>{
+  if (!sample){ toast('דורש AI — לא זמין בתצוגה הזו'); return; }
+  $('mkPost').disabled=true; show('postBox',true); $('postText').innerHTML='<span class="spin"></span> כותב…';
+  try {
+    const r = await sample(`Write a short social post (LinkedIn/X style, max 120 words) in the speaker's own language and voice, using ONLY ideas and facts from their words below. No hashtags, no emojis, no invented claims, strong first line.\n\nTHEIR WORDS:\n${curText()}\n\nReply with the post text only.`, {modelTier:'default', cache:false});
+    S.post=r.text.trim(); renderOutput(); save();
+  } catch(e){ handleSampleErr(e); show('postBox',false); }
+  $('mkPost').disabled=false;
+};
+$('delNote').onclick=async()=>{
+  const b=$('delNote'); if (!b.dataset.armed){ b.dataset.armed='1'; b.textContent='בטוח? לחץ שוב למחיקה'; setTimeout(()=>{delete b.dataset.armed; b.textContent='מחק הקלטה';},3000); return; }
+  clearTimeout(saveT); await saving; await store.del(S.id).catch(()=>{}); delete b.dataset.armed; b.textContent='מחק הקלטה'; screen('home'); refresh(); toast('נמחק');
+};
+
+paintTts();
+capsReady.then(async()=>{
+  initDictation(); if (!tts) show('ttsBtn', false);
+  $('storeNote').textContent = db ? 'נשמר בחשבון שלך — זמין מכל מכשיר.' : 'נשמר בדפדפן הזה בלבד.';
+  await refresh();
+});
+refresh();
+})();
+</script>
