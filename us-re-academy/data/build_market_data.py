@@ -58,7 +58,7 @@ def open_url(url, tries=4):
         try:
             return urllib.request.urlopen(url, timeout=300)
         except urllib.error.HTTPError as e:
-            if e.code in (403, 404):
+            if e.code in (401, 403, 404):  # Census answers 401 for a release that is not published yet
                 raise
             err = e
         except (urllib.error.URLError, TimeoutError) as e:
